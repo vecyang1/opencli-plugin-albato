@@ -1,6 +1,7 @@
 import { CommandExecutionError } from '@jackwener/opencli/errors';
 import {
   historyStatusFromLines,
+  isAlbatoAuthFailure,
   isHistoryCandidate,
   redactVisibleText,
   visibleBundleRow,
@@ -81,11 +82,30 @@ export async function gotoAlbato(page, path, label) {
     }
   }
 
-  const state = ensureObject(await page.evaluate(`(() => ({
-    title: document.title || '',
-    text: (document.body?.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 800)
-  }))()`), label);
-  if (/log in|sign in|create account/i.test(`${state.title} ${state.text}`)) {
+  const state = ensureObject(await page.evaluate(`(async () => {
+    const title = document.title || '';
+    const text = (document.body?.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 800);
+    const pathname = String(location.pathname || '');
+    let authStatus = null;
+    let authUrl = '';
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    try {
+      const resp = await fetch('/app/api/user/profile', {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      authStatus = resp.status;
+      authUrl = String(resp.url || '');
+    } catch {
+      authStatus = null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return { title, text, pathname, authStatus, authUrl };
+  })()`), label);
+  if (isAlbatoAuthFailure(state)) {
     throw new CommandExecutionError('Albato is not signed in in the selected Browser Bridge profile. Sign in normally, then retry.');
   }
 }

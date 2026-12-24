@@ -18,4 +18,4 @@ find "$DEST" -type l -delete 2>/dev/null || true
 cp -p "$SRC"/* "$DEST/"
 
 echo "[OK] Installed $(ls -1 "$DEST"/*.js | wc -l | tr -d ' ') adapters -> $DEST"
-opencli validate albato
+opencli adapter check albato

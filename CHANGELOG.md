@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-24
+
+### Fixed
+- Detect unauthenticated blank Albato SPA shells in `gotoAlbato()` via same-origin `/app/api/user/profile` HTTP status check (`401`/`403`) and login route detection (`isAlbatoAuthFailure()`), preventing `history`/`diagnose` from silently returning `[]` when signed out.
+- Updated `scripts/install-adapters.sh` from deprecated `opencli validate albato` to `opencli adapter check albato` for OpenCLI 2.x compatibility.
+
 ## [2026-12-04] - 2026-12-04
 
 ### Maintenance

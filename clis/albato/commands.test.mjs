@@ -6,6 +6,7 @@ import {
   classifyHistoryStatus,
   diagnoseHistoryRows,
   historyStatusFromLines,
+  isAlbatoAuthFailure,
   isHistoryCandidate,
   normalizeAutomationId,
   normalizeHistoryId,
@@ -270,6 +271,20 @@ describe('private Albato OpenCLI adapter contract', () => {
     assert.ok(match);
     assert.equal(match[1].trim(), 'Data Storage');
     assert.equal(parseInt(match[2], 10), 1);
+  });
+
+  it('detects unauthenticated blank SPA shells via authStatus and login routes', () => {
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: '', pathname: '/app/bundle/history/325127', authStatus: 401 }), true);
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: '', pathname: '/app/bundle/history/325127', authStatus: 403 }), true);
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: '', pathname: '/login', authStatus: null }), true);
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: '', pathname: '/app/bundle/history/325127', authStatus: 200, authUrl: 'https://albato.com/login' }), true);
+    assert.equal(isAlbatoAuthFailure({ title: 'Sign in - Albato', text: '', pathname: '/app', authStatus: null }), true);
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: '', pathname: '/app/bundle/history/325127', authStatus: 200 }), false);
+    assert.equal(isAlbatoAuthFailure({ title: 'Albato', text: 'History', pathname: '/app/bundle/history/325127', authStatus: null }), false);
+
+    const uiSource = readFileSync(new URL('_ui.js', root), 'utf8');
+    assert.match(uiSource, /\/app\/api\/user\/profile/);
+    assert.match(uiSource, /isAlbatoAuthFailure\(state\)/);
   });
 });
 

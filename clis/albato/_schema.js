@@ -212,3 +212,17 @@ export function visibleConnectionRow(raw, { includeLabels = false } = {}) {
     LastUpdated: String(raw.lastUpdated ?? raw.LastUpdated ?? ''),
   };
 }
+
+export function isAlbatoAuthFailure({ title = '', text = '', pathname = '', authStatus = null, authUrl = '' } = {}) {
+  if (authStatus === 401 || authStatus === 403) {
+    return true;
+  }
+  const loginRouteRe = /\/(?:login|sign-?in|signin|register|signup)(?:[/?#]|$)/i;
+  if (loginRouteRe.test(String(pathname || '')) || loginRouteRe.test(String(authUrl || ''))) {
+    return true;
+  }
+  if (/log in|sign in|create account/i.test(`${title} ${text}`)) {
+    return true;
+  }
+  return false;
+}
