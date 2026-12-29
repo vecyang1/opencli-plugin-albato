@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   ALBATO_COMMAND_FIELDS,
+  aggregateConnectedAppLinks,
   classifyHistoryStatus,
   diagnoseHistoryRows,
   historyStatusFromLines,
@@ -271,6 +272,30 @@ describe('private Albato OpenCLI adapter contract', () => {
     assert.ok(match);
     assert.equal(match[1].trim(), 'Data Storage');
     assert.equal(parseInt(match[2], 10), 1);
+  });
+
+  it('aggregates all connected app edit links including collapsed groups and redacts labels by default', () => {
+    const entries = [
+      { href: '/app/settings/edit/openai/13362', label: 'OPENAI YANG user@example.com' },
+      { href: '/app/settings/edit/openai/35960', label: 'OPENAI BS' },
+      { href: '/app/settings/edit/openai/13362', label: 'duplicate ignored' },
+      { href: '/app/settings/edit/openrouter/42586', label: 'OpenRouter BS' },
+      { href: '/app/settings/edit/stripe/70995', label: 'Partner Stripe' },
+      { href: '/app/settings/edit/twilio/40690', label: 'Twilio Main' },
+      { href: '/app/settings/edit/invalid/path', label: 'ignored' },
+    ];
+    const redacted = aggregateConnectedAppLinks(entries, { includeLabels: false, lastUpdated: '2026-12-29' });
+    assert.deepEqual(redacted.map(r => [r.App, r.ConnectionsCount, r.ActiveConnections]), [
+      ['openai', 2, ''],
+      ['openrouter', 1, ''],
+      ['stripe', 1, ''],
+      ['twilio', 1, ''],
+    ]);
+
+    const labeled = aggregateConnectedAppLinks(entries, { includeLabels: true, lastUpdated: '2026-12-29' });
+    assert.match(labeled[0].ActiveConnections, /13362:OPENAI YANG \[email-redacted\]/);
+    assert.doesNotMatch(labeled[0].ActiveConnections, /user@example\.com/);
+    assert.match(labeled[0].ActiveConnections, /35960:OPENAI BS/);
   });
 
   it('detects unauthenticated blank SPA shells via authStatus and login routes', () => {

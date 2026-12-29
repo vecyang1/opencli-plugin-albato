@@ -7,6 +7,7 @@ import {
   visibleBundleRow,
   visibleStateToggleRow,
   visibleRetryRow,
+  aggregateConnectedAppLinks,
   visibleConnectionRow,
   visibleHistoryRow,
 } from './_schema.js';
@@ -642,47 +643,35 @@ export async function readConnectedApps(page, { includeLabels = false } = {}) {
   await gotoAlbato(page, '/app/settings', 'Albato connected apps');
   await waitForElement(page, 'a[href*="/app/settings/"], [class*="sidebar"], [class*="app-item"], nav li', 4000);
 
+  const linkEntries = ensureArray(await page.evaluate(`(() => {
+    const clean = (v) => String(v || '').replace(/\\s+/g, ' ').trim();
+    return Array.from(document.querySelectorAll('a[href*="/app/settings/edit/"]')).map((node) => ({
+      href: node.getAttribute('href') || '',
+      label: clean(node.textContent || ''),
+    }));
+  })()`), 'Albato connected app links');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const aggregated = aggregateConnectedAppLinks(linkEntries, { includeLabels, lastUpdated: today });
+  if (aggregated.length > 0) {
+    return aggregated;
+  }
+
   const rawApps = ensureArray(await page.evaluate(`(() => {
     const clean = (v) => String(v || '').replace(/\\s+/g, ' ').trim();
-    const visible = (node) => {
-      if (!(node instanceof HTMLElement)) return false;
-      const style = getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
-    };
-
     const apps = [];
     const seen = new Set();
 
-    const items = Array.from(document.querySelectorAll('a[href*="/app/settings/"], [class*="menu-item"], [class*="sidebar"] li, [class*="app-item"], nav li, [class*="service-item"]')).filter(visible);
-    
+    const items = Array.from(document.querySelectorAll('a[href*="/app/settings/"], [class*="menu-item"], [class*="sidebar"] li, [class*="app-item"], nav li, [class*="service-item"]'));
+
     for (const item of items) {
-      const text = clean(item.innerText);
-      if (!text || text.length > 80) continue;
-      const match = text.match(/^([A-Za-z0-9_\\s.-]+?)\\s+(\\d+)(?:\\s+.*)?$/);
+      const text = clean(item.textContent || '');
+      if (!text || text.length > 100) continue;
+      const match = text.match(/^([A-Za-z0-9_(),&/\\s.-]+?)\\s+(\\d+)(?:\\s+.*)?$/);
       if (match) {
         const appName = match[1].trim();
         const count = parseInt(match[2], 10);
         if (!seen.has(appName) && !/^(all|total|apps)$/i.test(appName)) {
-          seen.add(appName);
-          apps.push({
-            app: appName,
-            connectionsCount: count,
-            activeConnections: '',
-            errorStatus: 'none',
-            lastUpdated: new Date().toISOString().slice(0, 10),
-          });
-        }
-      }
-    }
-
-    if (apps.length === 0) {
-      const allText = clean(document.body?.innerText || '');
-      const genericMatches = Array.from(allText.matchAll(/\\b(Data Storage|Asana|Brevo|Gmail|Google Forms|Slack|Telegram|Webhook|Email|OpenAI|Trello|HubSpot|Notion)\\s+(\\d+)\\b/gi));
-      for (const m of genericMatches) {
-        const appName = m[1];
-        const count = parseInt(m[2], 10);
-        if (!seen.has(appName)) {
           seen.add(appName);
           apps.push({
             app: appName,

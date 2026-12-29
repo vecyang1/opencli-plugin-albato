@@ -203,6 +203,44 @@ export function visibleRetryRow(raw) {
   };
 }
 
+export function aggregateConnectedAppLinks(entries = [], { includeLabels = false, lastUpdated = '' } = {}) {
+  const bySlug = new Map();
+  const seenIds = new Set();
+  const dateStr = lastUpdated || new Date().toISOString().slice(0, 10);
+
+  for (const entry of entries || []) {
+    const href = String(entry?.href || '').trim();
+    const match = href.match(/\/app\/settings\/edit\/([^/?#]+)\/(\d+)/i);
+    if (!match) continue;
+    const slug = match[1].toLowerCase();
+    const id = match[2];
+    const dedupeKey = `${slug}:${id}`;
+    if (seenIds.has(dedupeKey)) continue;
+    seenIds.add(dedupeKey);
+
+    let bucket = bySlug.get(slug);
+    if (!bucket) {
+      bucket = { app: slug, connectionsCount: 0, labels: [], errorStatus: 'none', lastUpdated: dateStr };
+      bySlug.set(slug, bucket);
+    }
+    bucket.connectionsCount += 1;
+    if (includeLabels) {
+      const label = redactVisibleText(entry?.label || '');
+      if (label) bucket.labels.push(`${id}:${label}`);
+    }
+  }
+
+  return Array.from(bySlug.values())
+    .sort((a, b) => a.app.localeCompare(b.app))
+    .map(bucket => visibleConnectionRow({
+      app: bucket.app,
+      connectionsCount: bucket.connectionsCount,
+      activeConnections: includeLabels ? bucket.labels.join('; ') : '',
+      errorStatus: bucket.errorStatus,
+      lastUpdated: bucket.lastUpdated,
+    }, { includeLabels }));
+}
+
 export function visibleConnectionRow(raw, { includeLabels = false } = {}) {
   return {
     App: redactVisibleText(raw.app ?? raw.App ?? ''),
